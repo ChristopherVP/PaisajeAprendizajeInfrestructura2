@@ -8,6 +8,13 @@
 <link rel="stylesheet" href="css/estilos.css">
 </head>
 <body class="en-portada">
+<div id="splash" role="status" aria-live="polite">
+  <div class="splash-disco" aria-hidden="true"></div>
+  <h1 class="splash-titulo">LA RED DEL GRID</h1>
+  <p class="splash-sub">Infraestructura 2 · Cargando el Grid…</p>
+  <div class="splash-barra" aria-hidden="true"><i></i></div>
+  <p class="splash-toque">Toca para entrar</p>
+</div>
 <div class="floor"></div>
 <button id="boton-sonido" type="button" aria-label="Activar o silenciar el audio" aria-pressed="false">🔊</button>
 <div class="wrap">
@@ -17,8 +24,11 @@
     <div class="ciclos" id="ciclos" aria-hidden="true"></div>
   </header>
   <div class="hud">
+    <button id="boton-inicio" class="mini" type="button">⌂ Inicio</button>
     <button id="boton-sectores" class="mini" type="button">◈ Sectores</button>
+    <button id="boton-notas" class="mini" type="button">📊 Notas</button>
     <div id="inventario"></div>
+    <div id="progreso-total" class="progreso-total" title="Progreso total del juego"></div>
     <div class="penalizacion"></div>
     <div>XP <b id="xp">0</b></div>
   </div>
@@ -30,7 +40,17 @@
   </footer>
 </div>
 <script src="js/datos.js"></script>
+<script src="js/referencias.js"></script>
+<script src="js/preguntas-extra.js"></script>
+<script src="js/teoria.js"></script>
 <script src="js/ilustraciones.js"></script>
+<script src="js/progreso.js"></script>
 <script src="js/juego.js"></script>
+<script src="js/pantallas.js"></script>
+<script src="js/minijuegos.js"></script>
+<script src="js/juegos-a.js"></script>
+<script src="js/juegos-b.js"></script>
+<script src="js/juegos-c.js"></script>
+<script src="js/arranque.js"></script>
 </body>
 </html>

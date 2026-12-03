@@ -130,3 +130,113 @@ footer p{margin:.5em 0}
 summary{cursor:pointer;color:var(--cy);font-family:Orbitron,system-ui,sans-serif}
 @media(max-width:560px){.union{gap:34px}.opcion{padding:10px}.miniatura-pregunta{width:110px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* Minijuegos de repaso */
+.mj-hud{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;font:700 .78rem Orbitron,system-ui,sans-serif;color:var(--or);margin:4px 0}
+.mj-opciones{list-style:none;padding:0;margin:8px 0;display:grid;gap:6px}
+.mj-opciones li{display:flex;gap:10px;align-items:flex-start;border:1px solid rgba(25,230,255,.25);border-radius:8px;padding:6px 10px;background:rgba(2,6,13,.5)}
+.mj-letra{flex:none;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:var(--c);border:2px solid var(--c);box-shadow:0 0 8px var(--c);font:800 .8rem Orbitron,system-ui,sans-serif}
+.mj-lienzo{display:block;width:100%;max-width:480px;height:auto;margin:10px auto;border:1px solid var(--cy);border-radius:10px;box-shadow:0 0 18px rgba(25,230,255,.3);touch-action:none;background:#04101c}
+.mj-controles{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.mj-btn{min-width:60px;min-height:50px;font-size:1.2rem;color:var(--cy);background:var(--panel);border:1px solid var(--cy);border-radius:10px;cursor:pointer;touch-action:none;user-select:none}
+.mj-btn:active{background:var(--cy);color:#001018}
+.mj-repasoCaja{text-align:left;max-width:560px;margin:0 auto}
+.mj-repaso{padding-left:18px;font-size:.92rem}
+.mj-repaso b{color:var(--ok)}
+
+/* Portada, instrucciones, notas e historial */
+.botones-portada{display:flex;gap:14px;justify-content:center;align-items:center;flex-wrap:wrap}
+.botones-portada .btn{margin-top:22px}
+.btn-instr{font-size:1.05rem;padding:14px 28px}
+.aviso-audio{display:none;color:var(--mu);font-size:.85rem;margin-top:16px}
+body[data-audio="bloqueado"] .aviso-audio{display:block}
+.hud{flex-wrap:wrap}
+.instrucciones{max-width:920px;margin:0 auto}
+.instrucciones h3{margin-top:1.3em}
+.instrucciones table,.boletin table{width:100%;border-collapse:collapse;font-size:.88rem}
+.instrucciones th,.instrucciones td,.boletin th,.boletin td{border-bottom:1px solid rgba(25,230,255,.2);padding:6px 8px;text-align:left;vertical-align:top}
+.instrucciones th,.boletin th{color:var(--cy);font-family:Orbitron,system-ui,sans-serif;font-size:.75rem}
+.boletin{display:grid;gap:14px}
+.fallo{border:1px solid rgba(255,59,92,.45);border-radius:10px;padding:10px 14px;margin:10px 0;background:rgba(2,6,13,.6);text-align:left}
+.fallo p{margin:.35em 0}
+.fallo small{color:var(--mu)}
+.porque{color:var(--or)}
+
+/* ===== Teoría con historia, piezas y desbloqueos ===== */
+.teoria .etiqueta{display:inline-block;margin-bottom:4px}
+.drama{border-left:3px solid var(--or);padding:6px 12px;background:rgba(255,138,31,.07);border-radius:0 8px 8px 0}
+.pieza-meta{color:var(--or);font-weight:700}
+.pieza-meta.lograda{color:var(--ok)}
+.figura-teoria{margin:12px 0;border:1px solid var(--cy);border-radius:12px;overflow:hidden;background:#04101c;box-shadow:0 0 16px rgba(25,230,255,.25)}
+.figura-teoria svg{display:block;width:100%;height:auto;max-height:260px}
+.figura-teoria figcaption{padding:8px 12px;font-size:.88rem;color:var(--mu);border-top:1px solid rgba(25,230,255,.3)}
+.parrafo{text-align:justify;hyphens:auto}
+.claves{border:1px dashed var(--ok);border-radius:10px;padding:6px 14px;margin:12px 0;background:rgba(61,255,154,.05)}
+.claves h3{color:var(--ok)}
+.claves li{margin:4px 0}
+.mas-info{border:1px solid var(--or);border-radius:10px;padding:8px 12px;background:rgba(255,138,31,.08)}
+.mas-info a{color:var(--or);font-weight:700}
+.explora{margin:10px 0}
+.explora summary{cursor:pointer;color:var(--cy);font-weight:700}
+.botin .objeto-nuevo{border:2px solid var(--ok);border-radius:14px;padding:10px 16px;margin:12px auto;max-width:520px;background:rgba(61,255,154,.07);animation:aparecer .7s ease-out}
+.objeto-icono{font-size:3rem;display:block;animation:latido 1.6s ease-in-out infinite}
+.desbloqueo{border-color:var(--ok);box-shadow:0 0 40px rgba(61,255,154,.45),inset 0 0 40px rgba(61,255,154,.08)}
+.desbloqueo .etiqueta{color:var(--ok);border-color:var(--ok)}
+.sello{font-size:4.5rem;line-height:1.1;filter:drop-shadow(0 0 16px var(--ok));animation:sello 1s cubic-bezier(.2,1.6,.4,1)}
+.tarjeta-nueva{display:flex;flex-direction:column;gap:2px;justify-content:flex-end;min-height:130px;max-width:420px;margin:12px auto;padding:14px;border:1px solid var(--cy);border-radius:14px;background-size:cover;background-position:center;text-align:left;box-shadow:0 0 24px rgba(25,230,255,.4)}
+.tarjeta-nueva b{font-family:Orbitron,system-ui,sans-serif;color:var(--or)}
+.btn.peligro{color:var(--bad);border-color:var(--bad)}
+.btn.peligro:hover{box-shadow:0 0 22px var(--bad)}
+@keyframes aparecer{from{opacity:0;transform:scale(.85)}}
+@keyframes sello{from{transform:scale(3) rotate(-25deg);opacity:0}}
+@keyframes latido{50%{transform:scale(1.07)}}
+
+/* ===== Progreso total y avance de los minijuegos ===== */
+.progreso-total,.mj-progreso{position:relative;height:20px;border:1px solid var(--cy);border-radius:10px;overflow:hidden;background:rgba(2,6,13,.8)}
+.progreso-total{flex:1 1 160px;min-width:140px}
+.progreso-total i,.mj-progreso i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,var(--cy),var(--ok));transition:width .5s;box-shadow:0 0 12px var(--ok)}
+.progreso-total span,.mj-progreso span{position:relative;display:block;text-align:center;font:700 .72rem/20px Orbitron,system-ui,sans-serif;color:#fff;text-shadow:0 0 4px #000,0 0 4px #000}
+.mj-progreso{margin:6px 0 4px;height:22px}
+.mj-progreso span{line-height:22px}
+
+/* ===== Modo épico (último sector) ===== */
+.card.mj.epico{border-color:var(--or);box-shadow:0 0 34px rgba(255,138,31,.55),0 0 80px rgba(25,230,255,.25),inset 0 0 40px rgba(255,138,31,.1);animation:marcoEpico 2.4s ease-in-out infinite alternate}
+.epico .mj-lienzo{border:2px solid var(--or);box-shadow:0 0 30px rgba(255,138,31,.6),0 0 60px rgba(25,230,255,.3)}
+.epico-banner{text-align:center;margin:0 0 6px;font:800 1rem Orbitron,system-ui,sans-serif;letter-spacing:.18em;color:var(--or);text-shadow:0 0 12px var(--or),0 0 30px #ff3b5c;animation:pulsoEpico 1.4s ease-in-out infinite}
+.epico .mj-opciones li{border-color:rgba(255,138,31,.5);background:rgba(40,12,2,.45)}
+@keyframes marcoEpico{to{box-shadow:0 0 50px rgba(25,230,255,.6),0 0 90px rgba(255,138,31,.35),inset 0 0 50px rgba(25,230,255,.1)}}
+@keyframes pulsoEpico{50%{opacity:.65;letter-spacing:.24em}}
+
+/* ===== Splash de bienvenida ===== */
+#splash{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;text-align:center;
+  background:radial-gradient(circle at 50% 40%,#0b2a3d 0,#02060d 70%);transition:opacity .6s,visibility .6s}
+#splash.fuera{opacity:0;visibility:hidden;pointer-events:none}
+.splash-disco{width:110px;height:110px;color:var(--cy);filter:drop-shadow(0 0 18px var(--cy));animation:splashGiro 3s linear infinite}
+.splash-disco svg{width:100%;height:100%}
+.splash-titulo{margin:0;font:800 clamp(1.5rem,6vw,2.6rem) Orbitron,system-ui,sans-serif;letter-spacing:.14em;color:var(--cy);text-shadow:0 0 18px var(--cy),0 0 40px rgba(25,230,255,.5);animation:splashEntra .9s ease-out}
+.splash-sub{margin:0;color:var(--or);font-weight:700;letter-spacing:.06em}
+.splash-barra{width:min(260px,70vw);height:8px;border:1px solid var(--cy);border-radius:6px;overflow:hidden}
+.splash-barra i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cy),var(--or));animation:splashCarga 2.3s ease-out forwards;box-shadow:0 0 10px var(--cy)}
+.splash-toque{margin:0;font-size:.8rem;color:var(--mu);animation:splashParpadeo 1.2s ease-in-out infinite}
+@keyframes splashGiro{to{transform:rotate(360deg)}}
+@keyframes splashEntra{from{opacity:0;transform:translateY(14px) scale(.96)}}
+@keyframes splashCarga{to{width:100%}}
+@keyframes splashParpadeo{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.splash-disco,.splash-toque{animation:none}}
+
+/* Pista circular de la carrera */
+.pista.circular{height:auto;aspect-ratio:600/250;background:#000}
+.pista.circular svg{position:absolute;inset:0;width:100%;height:100%}
+.pista.circular .asfalto{fill:none;stroke:rgba(5,10,24,.78);stroke-width:92}
+.pista.circular .carril-rival{fill:none;stroke:rgba(255,59,92,.35);stroke-width:2;stroke-dasharray:10 8}
+.pista.circular .carril-yo{fill:none;stroke:rgba(25,230,255,.4);stroke-width:2;stroke-dasharray:10 8}
+.pista.circular .estela{fill:none;stroke:var(--or);stroke-width:5;stroke-linecap:round;filter:drop-shadow(0 0 5px var(--or));transition:stroke-dasharray .35s linear}
+.pista.circular .estela.yo{stroke:var(--cy);filter:drop-shadow(0 0 5px var(--cy))}
+.pista.circular .obstaculo{position:static;width:auto;height:auto;bottom:auto;fill:var(--or);opacity:.8}
+.pista.circular .obstaculo.ok{fill:var(--ok)}
+.pista.circular .meta{fill:url(#none);fill:#fff;stroke:#000;stroke-width:2;stroke-dasharray:4 4}
+.moto-svg{transition:transform .35s linear;filter:drop-shadow(0 0 6px rgba(25,230,255,.8))}
+.moto-svg.rival{filter:drop-shadow(0 0 6px rgba(255,59,92,.8))}
+.moto-svg.lenta{opacity:.7}
+.centro-pista{fill:var(--or);font:800 26px Orbitron,system-ui,sans-serif}
+.reglas{line-height:1.6;padding-left:20px}

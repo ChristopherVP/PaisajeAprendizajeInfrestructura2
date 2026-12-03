@@ -18,13 +18,14 @@ const SECTORES = [
   { nombre: 'La Arena de las Motos de Luz', tema: 'QoS y QoE', imagen: 'img/sectores/sector1.png',
     misiones: ['Conceptos: QoS y QoE', 'Factores que degradan la calidad', 'Medir la experiencia: MOS y PESQ'], corte: [1, 2], objeto: 'Disco de identidad' },
   { nombre: 'La Ciudad del Grid', tema: 'Monitoreo de infraestructura TI', imagen: 'img/sectores/sector2.jpg',
-    misiones: ['Qué es monitorizar', 'Alertas y activos críticos', 'Herramientas: Nagios y agentes'], corte: [2, 3], objeto: 'Casco de luz' },
+    misiones: ['Qué es monitorizar', 'Activos críticos y alertas', 'Datos, información y SIEM', 'Nagios y sus límites', 'Agentes, métricas y series de tiempo', 'Diseñar el monitoreo'], corte: [2, 3], objeto: 'Casco de luz' },
   { nombre: 'La Torre de E/S', tema: 'Análisis de tráfico con Wireshark', imagen: 'img/sectores/sector3.png',
     misiones: ['Sniffers y modo promiscuo', 'Componentes y filtros', 'TCP en tres pasos'], corte: [2, 4], objeto: 'Llave del portal' },
   { nombre: 'El Portal', tema: 'Infraestructura física y en la nube', imagen: 'img/sectores/sector4.jpg',
     misiones: ['El centro de datos', 'Pilas de monitoreo', 'Series de tiempo y la nube'], corte: [2, 3], objeto: 'Corona del Grid' },
 ];
-const MISIONES_POR_SECTOR = 3;
+/* Misiones por sector: ver DISTRIBUCION en teoria.js (el sector 2 tiene 6). */
+const misionesDe = (sector) => SECTORES[sector].misiones.length;
 const ICONO_DISCO = '<svg viewBox="0 0 100 100"><g fill="none" stroke="currentColor" stroke-width="3"><circle cx="50" cy="50" r="42"/><circle cx="50" cy="50" r="28" stroke-dasharray="6 5"/><circle cx="50" cy="50" r="10"/></g></svg>';
 
 // ---------- Estado ----------
@@ -34,12 +35,21 @@ const estado = {
   enCarrera: false, intentos: 0, izquierdaElegida: null, pares: [], segundos: 0, segundosTotales: 20,
 };
 const temporizadores = { rival: null, pregunta: null, siguiente: null, cuenta: null };
+Object.assign(estado, Progreso.cargar());   // recupera el progreso guardado en este navegador
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => document.querySelectorAll(selector);
 const preguntaActual = () => estado.preguntas[estado.pregunta - 1];
-const indiceMision = () => estado.sector * MISIONES_POR_SECTOR + estado.mision;
-const imagenMision = (sector, mision) => `img/misiones/mision-${sector + 1}-${mision + 1}.svg`;
+const indiceMision = () => globalDe(estado.sector, estado.mision);
+/** Ilustración interactiva de una misión (las de sector 2 se numeraron cuando tenía 3 misiones; las nuevas no tienen). */
+const escenaDe = (sector, mision) => {
+  if (sector === 1) return [ESCENAS[3], ESCENAS[4], null, ESCENAS[5], null, null][mision] ?? null;
+  return ESCENAS[sector * 3 + mision] ?? null;
+};
+
+// Miniaturas del sector 2: las 3 originales + 3 nuevas (4 = agentes y series, 5 = diseño, 6 = datos e información).
+const ARCHIVO_MINIATURA_S2 = [1, 2, 6, 3, 4, 5];
+const imagenMision = (sector, mision) => `img/misiones/mision-${sector + 1}-${sector === 1 ? ARCHIVO_MINIATURA_S2[mision] : mision + 1}.svg`;
 
 function barajar(lista) {
   const copia = [...lista];
@@ -50,13 +60,28 @@ function barajar(lista) {
   return copia;
 }
 
+/** Convierte cada [n] en un enlace a su artículo (o a una búsqueda del título si no hay enlace directo). */
 function citar(texto) {
-  return texto.replace(/\[(\d)\]/g, (_, n) =>
-    `<a class="c" href="${URLS[n - 1]}" target="_blank" rel="noopener" title="Abrir el artículo">[${n}]</a>`);
+  return texto.replace(/\[(\d{1,2})\]/g, (coincidencia, n) => {
+    const url = TODAS_URLS[n - 1];
+    if (!url) return coincidencia;
+    const titulo = REF_ES_BUSQUEDA[n - 1] ? 'Buscar la fuente' : 'Abrir el artículo';
+    return `<a class="c" href="${url}" target="_blank" rel="noopener" title="${titulo}">[${n}]</a>`;
+  });
 }
+
+/** Progreso global: misiones superadas sobre el total. */
+const porcentajeTotal = () => Math.round((estado.desbloqueadas / TOTAL_MISIONES) * 100);
 
 function detenerTemporizadores() {
   Object.values(temporizadores).forEach((id) => { clearInterval(id); clearTimeout(id); });
+}
+
+/** Sale de cualquier carrera o minijuego en marcha sin tocar el progreso. */
+function salirDeJuego() {
+  detenerTemporizadores();
+  estado.enCarrera = false;
+  $('#carrera').hidden = true;
 }
 
 // ---------- Audio ----------
@@ -75,7 +100,12 @@ function reproducirMusica(nombre) {
   if (!sonidoActivo) return;
   Object.entries(pistas).forEach(([clave, audio]) => { if (clave !== nombre) audio.pause(); });
   if (!pistas[nombre].paused) return;
-  pistas[nombre].play().catch((error) => console.warn('El navegador bloqueó el audio hasta que interactúes:', error));
+  pistas[nombre].play()
+    .then(() => document.body.removeAttribute('data-audio'))
+    .catch((error) => {
+      document.body.dataset.audio = 'bloqueado';   // la portada muestra el aviso "toca para activar la música"
+      console.warn('El navegador bloqueó el audio hasta que interactúes:', error);
+    });
 }
 
 function detenerMusica() { Object.values(pistas).forEach((audio) => audio.pause()); }
@@ -114,7 +144,13 @@ function mostrar(html) {
 
 function actualizarHud() {
   $('#xp').textContent = estado.xp;
-  $('#inventario').textContent = '🎒 Objetos: ' + (estado.objetos.length ? estado.objetos.join(' · ') : 'ninguno todavía');
+  Progreso.guardarEstado(estado);
+  const piezas = PIEZAS.filter((pieza) => estado.objetos.includes(pieza.nombre)).length;
+  const objetos = OBJETOS_SECTOR.filter((_, i) => estado.objetos.includes(SECTORES[i].objeto)).map((o, i) => o.icono).join(' ');
+  $('#inventario').textContent = `🎒 Piezas ${piezas}/${PIEZAS.length}${objetos ? ` · ${objetos}` : ''}`;
+  $('#inventario').title = estado.objetos.length ? estado.objetos.join(' · ') : 'Todavía no tienes piezas';
+  const total = porcentajeTotal();
+  $('#progreso-total').innerHTML = `<i style="width:${total}%"></i><span>Grid restaurado: ${total} %</span>`;
 }
 
 function flotante(texto, tipo) {
@@ -125,41 +161,71 @@ function flotante(texto, tipo) {
   setTimeout(() => aviso.remove(), 1400);
 }
 
-function colocar(selector, porcentaje) {
-  const elemento = $(selector);
-  elemento.style.left = porcentaje + '%';
-  elemento.style.transform = `translateX(-${porcentaje}%)`;
+// ---------- Carrera ----------
+/** Pista CIRCULAR (óvalo con dos carriles concéntricos). El progreso 0–100 % es una vuelta completa saliendo de la meta (abajo). */
+const PISTA = { cx: 300, cy: 125, rx: 250, ry: 92 };
+const CARRILES = { rival: { rx: PISTA.rx, ry: PISTA.ry }, yo: { rx: PISTA.rx - 52, ry: PISTA.ry - 34 } };
+const NS = 'http://www.w3.org/2000/svg';
+
+function trazoOvalo({ rx, ry }) {   // empieza abajo (meta) y gira en sentido horario
+  const { cx, cy } = PISTA;
+  return `M${cx} ${cy + ry}A${rx} ${ry} 0 1 1 ${cx} ${cy - ry}A${rx} ${ry} 0 1 1 ${cx} ${cy + ry}`;
 }
 
-// ---------- Carrera ----------
+/** Posición y rumbo de una moto en el óvalo para un porcentaje de vuelta. */
+function puntoEnPista(carril, porcentaje) {
+  const t = Math.PI / 2 + (porcentaje / 100) * 2 * Math.PI;
+  const x = PISTA.cx + carril.rx * Math.cos(t);
+  const y = PISTA.cy + carril.ry * Math.sin(t);
+  const rumbo = Math.atan2(carril.ry * Math.cos(t), -carril.rx * Math.sin(t));
+  return { x, y, rumbo };
+}
+
+/** Coloca un <g> con la imagen de la moto; el sprite azul mira a la izquierda y el rojo a la derecha, y nunca queda boca abajo. */
+function colocarMoto(selector, carril, porcentaje, miraIzquierda) {
+  const { x, y, rumbo } = puntoEnPista(carril, porcentaje);
+  const haciaIzquierda = Math.cos(rumbo) < 0;
+  const giro = haciaIzquierda ? rumbo - Math.PI : rumbo;
+  const espejo = haciaIzquierda === miraIzquierda ? 1 : -1;
+  $(selector).setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(giro * 180 / Math.PI).toFixed(1)}) scale(${espejo} 1)`);
+}
+
 function construirCarrera() {
   const carrera = $('#carrera');
   carrera.hidden = false;
-  const obstaculos = Array.from({ length: estado.total }, (_, i) =>
-    `<b class="obstaculo" id="obstaculo-${i}" style="left:${(i + 1) / estado.total * 100 - 6}%"></b>`).join('');
+  const marcas = Array.from({ length: estado.total }, (_, i) => {
+    const { x, y, rumbo } = puntoEnPista(CARRILES.yo, (i + 1) / estado.total * 100 - 6);
+    return `<rect class="obstaculo" id="obstaculo-${i}" x="-5" y="-14" width="10" height="28" rx="2" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(rumbo * 180 / Math.PI + 90).toFixed(1)})"/>`;
+  }).join('');
   carrera.innerHTML = `
-    <div class="pista" id="pista">
+    <div class="pista circular" id="pista">
       <div class="pista-fondo" style="background-image:url(${SECTORES[estado.sector].imagen})"></div>
-      <div class="lineas-fx"></div>
-      <div class="carril arriba"><i class="estela" id="estela-rival"></i>
-        <span class="moto rival" id="moto-rival"><img src="img/motos/moto-roja.png" alt="Moto roja del rival"></span></div>
-      <div class="carril abajo"><i class="estela yo" id="estela-yo"></i>${obstaculos}
-        <span class="moto" id="moto-yo"><img src="img/motos/moto-azul.png" alt="Tu moto azul"></span></div>
-      <i class="meta"></i>
+      <svg viewBox="0 0 600 250" role="img" aria-label="Pista circular: tu moto azul contra la moto roja del rival">
+        <path class="asfalto" d="${trazoOvalo({ rx: PISTA.rx - 26, ry: PISTA.ry - 17 })}"/>
+        <path class="carril-rival" d="${trazoOvalo(CARRILES.rival)}"/>
+        <path class="carril-yo" d="${trazoOvalo(CARRILES.yo)}"/>
+        <path class="estela" id="estela-rival" pathLength="100" stroke-dasharray="0 100" d="${trazoOvalo(CARRILES.rival)}"/>
+        <path class="estela yo" id="estela-yo" pathLength="100" stroke-dasharray="0 100" d="${trazoOvalo(CARRILES.yo)}"/>
+        <rect class="meta" x="${PISTA.cx - 4}" y="${PISTA.cy + CARRILES.yo.ry - 22}" width="8" height="${PISTA.ry - CARRILES.yo.ry + 44}"/>
+        ${marcas}
+        <g id="moto-rival" class="moto-svg rival"><image href="img/motos/moto-roja.png" x="-30" y="-18" width="60" height="48"/></g>
+        <g id="moto-yo" class="moto-svg"><image href="img/motos/moto-azul.png" x="-34" y="-20" width="68" height="40"/></g>
+        <text x="${PISTA.cx}" y="${PISTA.cy + 4}" text-anchor="middle" class="centro-pista" id="centro-pista"></text>
+      </svg>
     </div>
     <div class="tiempo"><i id="barra-tiempo"></i></div>
-    <small>Tú: azul · Rival: rojo · Cada error o tiempo agotado: −${PENALIZACION_XP} XP y el rival avanza +${AVANCE_RIVAL}%</small>`;
+    <small>Tú: azul (carril interior) · Rival: rojo · Gana quien complete la vuelta · Cada error o tiempo agotado: −${PENALIZACION_XP} XP y el rival avanza +${AVANCE_RIVAL}%</small>`;
   actualizarCarrera();
 }
 
 function actualizarCarrera() {
   const miProgreso = estado.resueltas / estado.total * 100;
-  colocar('#moto-rival', estado.avanceRival);
-  colocar('#moto-yo', miProgreso);
-  $('#estela-rival').style.width = estado.avanceRival + '%';
-  $('#estela-yo').style.width = miProgreso + '%';
+  colocarMoto('#moto-rival', CARRILES.rival, estado.avanceRival, false);
+  colocarMoto('#moto-yo', CARRILES.yo, miProgreso, true);
+  $('#estela-rival').setAttribute('stroke-dasharray', `${estado.avanceRival} 100`);
+  $('#estela-yo').setAttribute('stroke-dasharray', `${miProgreso} 100`);
+  $('#centro-pista').textContent = `${estado.resueltas}/${estado.total}`;
   $('#moto-yo').classList.toggle('lenta', estado.lento);
-  $('#pista').style.setProperty('--velocidad', estado.lento ? '1.4s' : '.45s');
 }
 
 function avanzarRival() {
@@ -192,9 +258,20 @@ function registrarError(mensaje) {
   if (estado.avanceRival >= 100) perder();
 }
 
+/** Guarda un error de la carrera en el historial, con la respuesta correcta y el porqué. */
+function anotarFallo(p, elegida, correctaTexto) {
+  if (!p) return;
+  const correcta = correctaTexto ?? (p.k === 'm' ? p.p.map(([a, b]) => `${a} ↔ ${b}`).join(' · ') : p.o[p.a]);
+  Progreso.registrarFallo({
+    sector: estado.sector, mision: estado.mision, origen: 'Carrera', pregunta: p.q, elegida, correcta,
+    porque: Progreso.porQue(estado.sector, { enunciado: p.q, correcta, explicacion: p.w }),
+  });
+}
+
 function tiempoAgotado() {
   clearInterval(temporizadores.pregunta);
   $('#mensaje').innerHTML = '<p class="aviso">⏱ Se acabó el tiempo. Inténtalo de nuevo.</p>';
+  anotarFallo(preguntaActual(), '(sin responder: se acabó el tiempo)');
   registrarError('¡Tiempo agotado!');
   if (estado.enCarrera) iniciarTemporizador();   // la pregunta sigue hasta acertarla
 }
@@ -209,7 +286,6 @@ function registrarAcierto(puntos) {
   sonar('correcto');
   if (estado.resueltas >= estado.total) clearInterval(temporizadores.rival);
   actualizarHud(); actualizarCarrera();
-  $('#pista').style.setProperty('--velocidad', '.2s');
   // Sin botón "Siguiente": al acertar, la siguiente pregunta aparece sola.
   temporizadores.siguiente = setTimeout(() => {
     if (!estado.enCarrera) return;
@@ -253,7 +329,8 @@ function elegirOpcion(boton) {
     estado.intentos++;
     boton.disabled = true;
     boton.classList.add('mal');
-    $('#mensaje').innerHTML = `<p class="aviso">✖ No es esa: −${PENALIZACION_XP} XP. Prueba otra opción.</p>`;
+    anotarFallo(p, boton.textContent);
+    $('#mensaje').innerHTML = `<p class="aviso">✖ No es esa: −${PENALIZACION_XP} XP. Prueba otra opción. <small>(Guardado en tu historial 📓)</small></p>`;
     registrarError('Obstáculo');
   }
 }
@@ -291,6 +368,9 @@ function elegirDerecha(boton) {
       registrarAcierto(150);
     }
   } else {
+    const pregunta = preguntaActual();
+    const izquierda = estado.izquierdaElegida;
+    anotarFallo(pregunta, `${pregunta.p[izquierda][0]} ↔ ${boton.textContent}`, `${pregunta.p[izquierda][0]} ↔ ${pregunta.p[izquierda][1]}`);
     izquierdaBtn.classList.remove('sel');
     estado.izquierdaElegida = null;
     boton.classList.add('mal');
@@ -312,13 +392,17 @@ function dibujarLineas() {
 
 // ---------- Navegación ----------
 function mostrarPortada() {
-  detenerTemporizadores();
+  salirDeJuego();
   document.body.classList.add('en-portada');
-  $('#carrera').hidden = true;
+  const hayProgreso = estado.desbloqueadas > 0 || estado.xp > 0 || Progreso.promedioGeneral() !== null;
+  reproducirMusica('menu');   // si el navegador la bloquea, arranca con el primer toque o tecla
   mostrar(`<div class="portada"><span class="etiqueta">ARCADE EDUCATIVO</span>
     <h2 class="titulo-grande">LA RED DEL GRID</h2>
     <p class="lead">Corre en motos de luz, responde bajo presión y recorre cuatro sectores para dominar la infraestructura de TI.</p>
-    <button class="btn btn-start" data-ir="empezar">START</button></div>`);
+    <div class="botones-portada"><button class="btn btn-start" data-ir="empezar">${hayProgreso ? 'CONTINUAR' : 'START'}</button>
+    <button class="btn alt btn-instr" data-ir="instrucciones">INSTRUCCIONES</button></div>
+    ${hayProgreso ? '<p><button class="btn alt peligro" data-ir="reiniciar-todo" type="button">↺ REINICIAR TODO</button></p>' : ''}
+    <p class="aviso-audio" role="status">🔊 Toca la pantalla o pulsa una tecla para activar la música</p></div>`);
 }
 
 function mostrarSectores() {
@@ -327,24 +411,31 @@ function mostrarSectores() {
   $('#carrera').hidden = true;
   reproducirMusica('menu');
   actualizarHud();
-  mostrar(`<h3 class="ttl">Elige tu sector</h3><div class="cuadricula">${SECTORES.map((s, i) => {
-    const abierto = i * MISIONES_POR_SECTOR <= estado.desbloqueadas;
-    const hechas = Math.max(0, Math.min(MISIONES_POR_SECTOR, estado.desbloqueadas - i * MISIONES_POR_SECTOR));
+  mostrar(`<h3 class="ttl">Elige tu sector</h3><p class="mu">Nota final ponderada: <b class="rank">${formatoNota(Progreso.notaFinal())}</b> · promedio de lo jugado: ${formatoNota(Progreso.promedioGeneral())}</p><div class="cuadricula">${SECTORES.map((s, i) => {
+    const abierto = INICIO_SECTOR[i] <= estado.desbloqueadas;
+    const hechas = Math.max(0, Math.min(misionesDe(i), estado.desbloqueadas - INICIO_SECTOR[i]));
     return `<button class="tarjeta${abierto ? '' : ' bloqueada'}" data-sector="${i}"
       style="background-image:linear-gradient(rgba(2,6,13,.35),rgba(2,6,13,.88)),url(${s.imagen})"${abierto ? '' : ' disabled'}>
-      <b>${abierto ? '' : '🔒 '}${s.nombre}</b><span>${s.tema}</span><small>${hechas}/${MISIONES_POR_SECTOR} misiones</small></button>`;
+      <b>${abierto ? '' : '🔒 '}${s.nombre}</b><span>${s.tema}</span>
+      <small>${abierto ? `${OBJETOS_SECTOR[i].icono} ${hechas}/${misionesDe(i)} piezas · ${s.objeto}`
+    : `Requiere: ${SECTORES[i - 1].objeto} ${OBJETOS_SECTOR[i - 1].icono}`}</small></button>`;
   }).join('')}</div>`);
 }
 
 function mostrarMisiones(sector) {
   estado.sector = sector;
   const datos = SECTORES[sector];
-  mostrar(`<h3 class="ttl">${datos.nombre}</h3><p class="mu">${datos.tema}</p><div class="cuadricula">${datos.misiones.map((titulo, k) => {
-    const global = sector * MISIONES_POR_SECTOR + k;
+  mostrar(`<h3 class="ttl">${datos.nombre}</h3>
+    <p class="mu">${datos.tema} · Promedio del tema: <b class="rank">${formatoNota(Progreso.promedioTema(sector))}</b></p>
+    <div class="cuadricula">${datos.misiones.map((titulo, k) => {
+    const global = globalDe(sector, k);
     const abierta = global <= estado.desbloqueadas;
     const marca = global < estado.desbloqueadas ? '✔ ' : abierta ? '▶ ' : '🔒 ';
+    const nota = Progreso.notaMision(global);
     return `<button class="tarjeta con-miniatura${abierta ? '' : ' bloqueada'}" data-mision="${k}"${abierta ? '' : ' disabled'}>
-      <img class="miniatura" src="${imagenMision(sector, k)}" alt=""><b>${marca}Misión ${k + 1}</b><span>${titulo}</span></button>`;
+      <img class="miniatura" src="${imagenMision(sector, k)}" alt=""><b>${marca}Misión ${k + 1}</b><span>${titulo}</span>
+      <small>${abierta ? `${PIEZAS[global].icono} ${PIEZAS[global].nombre} · 🎮 ${nota === null ? 'sin jugar' : nota + '/20'}`
+    : `Requiere: ${PIEZAS[global - 1].icono} ${PIEZAS[global - 1].nombre}`}</small></button>`;
   }).join('')}</div><button class="btn alt" data-ir="sectores">◀ Sectores</button>`);
 }
 
@@ -353,29 +444,64 @@ function mostrarTeoria(sector, mision) {
   estado.sector = sector; estado.mision = mision; estado.enCarrera = false;
   $('#carrera').hidden = true;
   const datos = SECTORES[sector];
-  const cortes = [0, datos.corte[0], datos.corte[1], 99];
-  const parrafos = MISIONES[sector].th.slice(cortes[mision], cortes[mision + 1]);
-  const escena = ESCENAS[sector * MISIONES_POR_SECTOR + mision];
-  const esUltima = mision === MISIONES_POR_SECTOR - 1;
-  mostrar(`<div class="card"><h2>Misión ${mision + 1}: ${datos.misiones[mision]}</h2><h3>${datos.nombre}</h3>
-    <figure class="escena" id="escena">${escena.svg}<figcaption id="leyenda" aria-live="polite">${escena.pista}</figcaption></figure>
-    ${parrafos.map((p) => `<p>${citar(p)}</p>`).join('')}
-    <p class="prize">🏆 Gana la carrera para completar la misión${esUltima ? ` y obtener: <b>${datos.objeto}</b>` : ''}.</p>
-    <p>Cada pregunta es un obstáculo con tiempo límite: si fallas pierdes ${PENALIZACION_XP} XP, tu moto se frena y el rival avanza ${AVANCE_RIVAL}%; si aciertas, pasas a la siguiente.</p>
-    <button class="btn" data-ir="iniciar">Iniciar carrera ▶</button> <button class="btn alt" data-sector="${sector}">◀ Misiones</button></div>`);
+  const global = globalDe(sector, mision);
+  const guion = BRIEFINGS[global];
+  const pieza = PIEZAS[global];
+  const escena = escenaDe(sector, mision);
+  const esUltima = mision === misionesDe(sector) - 1;
+  const tengo = estado.objetos.includes(pieza.nombre);
+  const enlaces = [].concat(guion.masInfo ?? []);
+  const mas = enlaces.length
+    ? `<p class="mas-info">📎 <b>Más información:</b> ${enlaces.map((e) => `<a href="${e.url}" target="_blank" rel="noopener">${escapar(e.titulo)} ↗</a>`).join(' · ')}</p>`
+    : '';
+  const llegada = mision === 0 ? `<p class="drama"><b>${OBJETOS_SECTOR[sector].icono} ${escapar(datos.objeto)}:</b> ${citar(OBJETOS_SECTOR[sector].llegada)}</p>` : '';
+  mostrar(`<div class="card teoria"><span class="etiqueta">${escapar(datos.nombre)} · Misión ${mision + 1}/${misionesDe(sector)}</span>
+    <h2>${escapar(datos.misiones[mision])}</h2>
+    ${llegada}
+    <p class="drama">📖 ${citar(guion.historia)}</p>
+    <p class="pieza-meta ${tengo ? 'lograda' : ''}">${pieza.icono} Pieza de esta misión: <b>${pieza.nombre}</b>${tengo ? ' · ¡ya la tienes!' : ' · gana la carrera para conseguirla y desbloquear la siguiente misión'}</p>
+    <h3>Teoría clave (con fuentes IEEE)</h3>
+    <figure class="figura-teoria">${guion.figura}<figcaption>${citar(guion.pie)}</figcaption></figure>
+    ${guion.parrafos.map((p) => `<p class="parrafo">${citar(p)}</p>`).join('')}
+    ${mas}
+    ${escena ? `<details class="explora"><summary>🔍 Explora la ilustración</summary>
+      <figure class="escena" id="escena">${escena.svg}<figcaption id="leyenda" aria-live="polite">${escena.pista}</figcaption></figure></details>` : ''}
+    <button class="btn" data-ir="mision">Continuar a la misión ▶</button> <button class="btn alt" data-sector="${sector}">◀ Misiones</button></div>`);
+}
+
+/** Pantalla dramática de la misión: se lee DESPUÉS de la teoría y justo ANTES de iniciar la carrera. */
+function mostrarMision() {
+  detenerTemporizadores();
+  const { sector, mision } = estado;
+  estado.enCarrera = false;
+  $('#carrera').hidden = true;
+  const datos = SECTORES[sector];
+  const global = globalDe(sector, mision);
+  const pieza = PIEZAS[global];
+  const esUltima = mision === misionesDe(sector) - 1;
+  mostrar(`<div class="card teoria mision"><span class="etiqueta">${escapar(datos.nombre)} · Misión ${mision + 1}/${misionesDe(sector)}</span>
+    <h2>⚔️ ${escapar(datos.misiones[mision])}</h2>
+    <p class="drama">El Grid te espera. Tu moto de luz está en la línea de salida y el programa rival ya calienta motores. Lo que acabas de aprender es tu único escudo: cada pregunta es un obstáculo y tienes poco tiempo para esquivarlo.</p>
+    <ul class="reglas">
+      <li>🏁 Responde las <b>4 preguntas</b> antes de que el rival complete la vuelta a la pista circular.</li>
+      <li>⏱️ Cada pregunta tiene tiempo límite. Si fallas o se acaba: <b>−${PENALIZACION_XP} XP</b>, tu moto se frena y el rival avanza <b>+${AVANCE_RIVAL}%</b>.</li>
+      <li>${pieza.icono} Si ganas, consigues la pieza <b>${pieza.nombre}</b>${esUltima ? ` y forjas: <b>${datos.objeto}</b>` : ''}, y se abre la siguiente misión.</li>
+      <li>🎮 Opcional: el minijuego de esta misión te califica sobre 20 y guarda tu mejor nota.</li>
+    </ul>
+    <button class="btn" data-ir="iniciar">Iniciar carrera ▶</button> <button class="btn" data-mini="${sector}:${mision}">🎮 ${RedGrid.juegos[global]?.nombre ?? 'Minijuego'} · nota /20</button> <button class="btn alt" data-ir="teoria">◀ Volver a la teoría</button></div>`);
 }
 
 function resaltarPunto(punto) {
   $$('#escena [data-h]').forEach((p) => p.classList.remove('on'));
   punto.classList.add('on');
-  const escena = ESCENAS[indiceMision()];
+  const escena = escenaDe(estado.sector, estado.mision);
   $('#leyenda').textContent = escena.puntos[+punto.dataset.h].x;
 }
 
 function cuentaRegresiva() {
   detenerTemporizadores();
   $('#carrera').hidden = true;
-  const clasePreguntas = MISIONES[estado.sector].a.concat(PREGUNTAS_EXTRA[estado.sector]);
+  const clasePreguntas = bancoPreguntas(estado.sector);
   estado.preguntas = clasePreguntas.slice(estado.mision * 4, estado.mision * 4 + 4);
   estado.total = estado.preguntas.length;
   let numero = 3;
@@ -403,21 +529,57 @@ function ganar() {
   $('#carrera').hidden = true;
   const { sector, mision } = estado;
   const datos = SECTORES[sector];
-  const esUltima = mision === MISIONES_POR_SECTOR - 1;
-  const esFinal = sector === SECTORES.length - 1 && esUltima;
+  const global = indiceMision();
+  const pieza = PIEZAS[global];
+  const esUltima = mision === misionesDe(sector) - 1;
+  const esPrimeraVez = global === estado.desbloqueadas;
   estado.xp += XP_MISION;
-  if (indiceMision() === estado.desbloqueadas) estado.desbloqueadas++;
-  if (esUltima && !estado.objetos.includes(datos.objeto)) estado.objetos = [...estado.objetos, datos.objeto];
+  if (esPrimeraVez) estado.desbloqueadas++;
+  const nuevos = [pieza.nombre, ...(esUltima ? [datos.objeto] : [])].filter((n) => !estado.objetos.includes(n));
+  estado.objetos = [...estado.objetos, ...nuevos];
   actualizarHud();
   reproducirMusica('menu');
-  const destino = esFinal ? 'fin' : esUltima ? 'sectores' : 'siguiente-mision';
-  const textoBoton = esFinal ? 'Ver resultado final' : esUltima ? 'Ir al mapa de sectores' : 'Siguiente misión';
-  mostrar(`<div class="card ctr"><img class="trofeo" src="${imagenMision(sector, mision)}" alt="">
-    <h2>MISIÓN ${mision + 1}: COMPLETADA</h2><p class="lead">${datos.misiones[mision]}</p>
-    <p>+${XP_MISION} XP${esUltima ? ` · Objeto: <b class="rank">${datos.objeto}</b>` : ''}</p>
-    ${esUltima ? `<p>¡Sector completado!${esFinal ? '' : ' Se desbloqueó el siguiente.'}</p>` : ''}
-    <button class="btn" data-ir="${destino}">${textoBoton} ▶</button></div>`);
+  mostrar(`<div class="card ctr botin"><img class="trofeo" src="${imagenMision(sector, mision)}" alt="">
+    <h2>MISIÓN ${mision + 1}: COMPLETADA</h2><p class="lead">${escapar(datos.misiones[mision])}</p>
+    <div class="objeto-nuevo"><span class="objeto-icono">${pieza.icono}</span>
+      <b class="rank">${nuevos.includes(pieza.nombre) ? '¡Pieza conseguida!' : 'Pieza que ya tenías'}: ${pieza.nombre}</b>
+      <p>${pieza.relato}</p></div>
+    <p>+${XP_MISION} XP · Grid restaurado: ${porcentajeTotal()} %</p>
+    <button class="btn" data-ir="desbloqueo">Continuar ▶</button>
+    <button class="btn alt" data-mini="${sector}:${mision}">🎮 Minijuego de la misión (nota /20)</button></div>`);
   [1, 1.25, 1.5, 2].forEach((factor, i) => setTimeout(() => pitido(523 * factor, 0.25, 'triangle', 0.08), i * 180));
+}
+
+/** Segundo paso tras ganar: muestra qué se desbloqueó (nueva misión, nuevo sector o final). */
+function mostrarDesbloqueo() {
+  detenerTemporizadores();
+  const { sector, mision } = estado;
+  const datos = SECTORES[sector];
+  const esUltima = mision === misionesDe(sector) - 1;
+  const esFinal = sector === SECTORES.length - 1 && esUltima;
+  if (esFinal) {
+    mostrar(`<div class="card ctr desbloqueo"><span class="etiqueta">¡TODO EL GRID RESTAURADO!</span>
+      <div class="sello">${OBJETOS_SECTOR[sector].icono}</div><h2>${datos.objeto} forjado</h2>
+      <p>${citar(OBJETOS_SECTOR[sector].desbloqueo)}</p>
+      <button class="btn" data-ir="fin">Ver resultado final ▶</button></div>`);
+  } else if (esUltima) {
+    const siguiente = SECTORES[sector + 1];
+    mostrar(`<div class="card ctr desbloqueo"><span class="etiqueta">🔓 NUEVO SECTOR DESBLOQUEADO</span>
+      <div class="sello">${OBJETOS_SECTOR[sector].icono}</div><h2>${datos.objeto} forjado</h2>
+      <p>${citar(OBJETOS_SECTOR[sector].desbloqueo)}</p>
+      <div class="tarjeta-nueva" style="background-image:linear-gradient(rgba(2,6,13,.3),rgba(2,6,13,.85)),url(${siguiente.imagen})">
+        <b>${siguiente.nombre}</b><span>${siguiente.tema}</span></div>
+      <button class="btn" data-ir="sectores">Ir al mapa de sectores ▶</button></div>`);
+  } else {
+    const proxima = mision + 1;
+    const pieza = PIEZAS[globalDe(sector, mision)];
+    mostrar(`<div class="card ctr desbloqueo"><span class="etiqueta">🔓 NUEVA MISIÓN DESBLOQUEADA</span>
+      <div class="sello">${pieza.icono}</div><h2>Misión ${proxima + 1}: ${escapar(datos.misiones[proxima])}</h2>
+      <img class="trofeo" src="${imagenMision(sector, proxima)}" alt="">
+      <p>La pieza <b>${pieza.nombre}</b> abrió el paso. Faltan ${misionesDe(sector) - proxima} pieza${misionesDe(sector) - proxima > 1 ? 's' : ''} para forjar el <b>${datos.objeto}</b>.</p>
+      <button class="btn" data-ir="siguiente-mision">Leer la historia de la misión ▶</button></div>`);
+  }
+  [660, 880, 1320].forEach((frecuencia, i) => setTimeout(() => pitido(frecuencia, 0.3, 'sine', 0.08), i * 160));
 }
 
 function perder() {
@@ -433,19 +595,37 @@ function mostrarFinal() {
   $('#carrera').hidden = true;
   const rango = estado.xp >= 5500 ? 'Usuario Maestro' : estado.xp >= 4000 ? 'Programa Élite' : 'Aprendiz del Grid';
   mostrar(`<div class="card ctr"><div class="disco">${ICONO_DISCO}</div><h2>Has restaurado el Grid</h2>
-    <p class="rank">${rango} · ${estado.xp} XP</p><p>Objetos: ${estado.objetos.join(' · ')}</p>
-    <p>Revisa las referencias al final de la página.</p><button class="btn" data-ir="reiniciar">Jugar de nuevo</button></div>`);
+    <p class="rank">${rango} · ${estado.xp} XP</p><p>${OBJETOS_SECTOR.map((o, i) => `${o.icono} ${SECTORES[i].objeto}`).join(' · ')}</p>
+    <p>Nota final ponderada: <b class="rank">${formatoNota(Progreso.notaFinal())}</b> <small class="mu">(promedio de lo jugado: ${formatoNota(Progreso.promedioGeneral())})</small></p>
+    <p>Revisa las referencias al final de la página.</p><button class="btn alt" data-ir="notas">📊 Ver mis notas</button> <button class="btn" data-ir="reiniciar">Jugar de nuevo (borra el progreso)</button></div>`);
+}
+
+/** Borra todo el progreso (estado, notas e historial), en memoria y en el almacenamiento. */
+function reiniciarProgreso() {
+  salirDeJuego();
+  Object.assign(estado, { desbloqueadas: 0, xp: 0, objetos: [], sector: 0, mision: 0 });
+  Progreso.reiniciar();
+  actualizarHud();
 }
 
 // ---------- Eventos ----------
 const ACCIONES = {
   empezar: () => { document.body.classList.remove('en-portada'); reproducirMusica('menu'); mostrarSectores(); },
   sectores: mostrarSectores,
+  mision: mostrarMision,
+  teoria: () => mostrarTeoria(estado.sector, estado.mision),
   iniciar: cuentaRegresiva,
   reintentar: cuentaRegresiva,
   'siguiente-mision': () => mostrarTeoria(estado.sector, estado.mision + 1),
   fin: mostrarFinal,
-  reiniciar: () => { Object.assign(estado, { desbloqueadas: 0, xp: 0, objetos: [] }); mostrarSectores(); },
+  desbloqueo: mostrarDesbloqueo,
+  inicio: () => mostrarPortada(),
+  reiniciar: () => { reiniciarProgreso(); mostrarSectores(); },
+  'reiniciar-todo': () => {
+    if (!window.confirm('¿Reiniciar TODO? Se borrarán misiones, piezas, XP, notas e historial de errores. No se puede deshacer.')) return;
+    reiniciarProgreso();
+    mostrarPortada();
+  },
 };
 
 $('#escenario').addEventListener('click', (evento) => {
@@ -479,10 +659,3 @@ $('#boton-sonido').addEventListener('click', (evento) => {
 $('#boton-sectores').addEventListener('click', mostrarSectores);
 window.addEventListener('resize', dibujarLineas);
 
-// ---------- Arranque ----------
-$('#ciclos').innerHTML = '<img src="img/motos/moto-azul.png" alt=""><img src="img/motos/moto-roja.png" alt="">';
-$('.penalizacion').textContent = `Cada error: −${PENALIZACION_XP} XP`;
-$('#referencias').innerHTML = REFERENCIAS.map((r, i) =>
-  `<p>[${i + 1}] ${r} <a href="${URLS[i]}" target="_blank" rel="noopener">Abrir artículo ↗</a></p>`).join('');
-actualizarHud();
-mostrarPortada();
